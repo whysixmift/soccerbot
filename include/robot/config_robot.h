@@ -79,3 +79,16 @@
 #define MOTOR_TEST_SAFE_DUTY    200     // ~20% PWM for bench testing
 #define MOTOR_TEST_STEP_MS      1000    // 1 second per phase
 
+// IMU Configuration (MPU6050 / MPU6500 over Hardware I2C)
+#define IMU_ENABLED             true    // Enable IMU initialization & telemetry
+#define IMU_I2C_FREQ_HZ         400000  // 400 kHz Fast I2C
+#define IMU_UPDATE_INTERVAL_MS  10      // 100 Hz sensor polling rate
+#define IMU_CALIBRATION_SAMPLES 200     // Stationary gyro bias samples at boot
+#define IMU_GYRO_DEADBAND_DPS   0.6f    // Suppress micro-drift below 0.6 deg/s
+#define IMU_COMPLEMENTARY_ALPHA 0.98f   // Complementary filter weight (gyro vs accel)
+
+// Optional IMU Yaw-Rate Damping Assist (stabilizes straight driving)
+#define IMU_YAW_ASSIST_ENABLED  false   // Set true after verifying IMU orientation
+#define IMU_YAW_ASSIST_KP       8.0f    // Proportional yaw-rate damping gain
+#define IMU_YAW_ASSIST_MAX      150     // Max steering correction (-1000..+1000 scale)
+

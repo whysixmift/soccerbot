@@ -51,7 +51,7 @@ public:
     /**
      * @brief Starts the automated safe motor diagnostic test sequence.
      */
-    void startMotorTest();
+    void startMotorTest(char command, uint32_t now_ms);
 
     /**
      * @brief Cancels the motor diagnostic test sequence and stops motors.
@@ -90,6 +90,7 @@ private:
     int16_t        _current_ch2;
     uint32_t       _last_update_ms;
     bool           _test_running;
+    char           _test_command = 't';
     uint8_t        _test_step;
     uint32_t       _test_step_timer;
 };

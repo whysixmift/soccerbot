@@ -96,6 +96,7 @@ void FailsafeManager::checkTimeout(uint32_t now_ms) {
 }
 
 void FailsafeManager::onControllerDisconnected() {
+    if (_state == STATE_EMERGENCY_STOP) return;
     LOG_WARN(TAG, "Controller connection lost. Entering WAITING_FOR_CONTROLLER state. Motors safely stopped.");
     transitionTo(STATE_WAITING_FOR_CONTROLLER);
 }

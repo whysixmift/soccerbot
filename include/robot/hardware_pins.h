@@ -2,30 +2,6 @@
 
 #include <stdint.h>
 
-// ==============================================================================
-// VERIFIED PHYSICAL PIN DEFINITIONS (ESP32 DevKit V1)
-// ==============================================================================
-// DO NOT INVENT GPIO assignments.
-// Board label mapping verified from physical hardware:
-// D13 = GPIO13
-// D14 = GPIO14
-// D27 = GPIO27
-// D26 = GPIO26
-// D4  = GPIO4
-// RX2 = GPIO16  <-- Configured as ordinary GPIO, NOT UART2!
-// TX2 = GPIO17  <-- Configured as ordinary GPIO, NOT UART2!
-// D18 = GPIO18
-
-#define PIN_D13   13
-#define PIN_D14   14
-#define PIN_D25   25
-#define PIN_D26   26
-#define PIN_D27   27
-#define PIN_D4    4
-#define PIN_RX2   16  // GPIO16 - NEVER use for UART2
-#define PIN_TX2   17  // GPIO17 - NEVER use for UART2
-#define PIN_D18   18
-
 /**
  * @brief Pin configuration for a single BTS7960 / IBT-2 dual half-bridge driver channel.
  */
@@ -37,11 +13,22 @@ struct BTS7960ChannelPins {
 };
 
 /**
- * @brief Robot motor driver pin assignment for both channels.
+ * @brief Pin and I2C address configuration for the 6-axis IMU sensor (MPU6050/MPU6500).
+ */
+struct ImuPinConfig {
+    int sda;          // I2C SDA pin
+    int scl;          // I2C SCL pin
+    int int_pin;      // Optional interrupt pin (-1 if not connected)
+    uint8_t i2c_addr; // 7-bit I2C address (default 0x68 when AD0=GND)
+};
+
+/**
+ * @brief Robot motor driver and sensor pin assignment.
  */
 struct RobotPinConfig {
     BTS7960ChannelPins ch1_left;
     BTS7960ChannelPins ch2_right;
+    ImuPinConfig       imu;
 };
 
 // Define variant configurations
@@ -61,32 +48,33 @@ struct RobotPinConfig {
             .rpwm = 4,   // GPIO4 -> RPWM
             .lis  = -1,  // Not connected
             .ris  = -1   // Not connected
+        },
+        // IMU (I2C on C3 SuperMini: SDA=GPIO8, SCL=GPIO9)
+        .imu = {
+            .sda      = 8,
+            .scl      = 9,
+            .int_pin  = -1,
+            .i2c_addr = 0x68
         }
     };
 #else
-    // Authoritative hardware mapping:
-    // Motor kiri:  RPWM = GPIO13, LPWM = GPIO14
-    // Motor kanan: RPWM = GPIO25, LPWM = GPIO26
+    // Classic ESP32. BTS 1 (under the ESP32) is assumed to drive the left side.
+    // Channel field order: LPWM, RPWM, L_IS, R_IS.
     #if defined(BOT_VARIANT_BOT_2)
         #define CURRENT_BOT_VARIANT_NAME "BOT_2"
+        static constexpr ImuPinConfig IMU_PINS = {21, 22, -1, 0x68}; // SDA=21, SCL=22
+        static constexpr BTS7960ChannelPins BTS1_PINS = {27, 14, 32, 33};
+        static constexpr BTS7960ChannelPins BTS2_PINS = {19, 18, 26, 25};
     #else
         #define CURRENT_BOT_VARIANT_NAME "BOT_1"
+        static constexpr ImuPinConfig IMU_PINS = {22, 21, -1, 0x68}; // SDA=22, SCL=21
+        // Rewire BTS 2 LPWM to GPIO32 before use. Classic ESP32 has no GPIO24.
+        static constexpr int BOT1_BTS2_LPWM = 32;
+        static constexpr BTS7960ChannelPins BTS1_PINS = {5, 18, 25, 26};
+        static constexpr BTS7960ChannelPins BTS2_PINS = {BOT1_BTS2_LPWM, 27, 19, 23};
     #endif
 
-    static const RobotPinConfig HARDWARE_PINS = {
-        // Channel 1 — LEFT (BTS7960: LPWM = GPIO14, RPWM = GPIO13)
-        .ch1_left = {
-            .lpwm = PIN_D14, // GPIO14 -> LPWM
-            .rpwm = PIN_D13, // GPIO13 -> RPWM
-            .lis  = -1,      // Not connected
-            .ris  = -1       // Not connected
-        },
-        // Channel 2 — RIGHT (BTS7960: LPWM = GPIO26, RPWM = GPIO25)
-        .ch2_right = {
-            .lpwm = PIN_D26, // GPIO26 -> LPWM
-            .rpwm = PIN_D25, // GPIO25 -> RPWM
-            .lis  = -1,      // Not connected
-            .ris  = -1       // Not connected
-        }
+    static constexpr RobotPinConfig HARDWARE_PINS = {
+        BTS1_PINS, BTS2_PINS, IMU_PINS
     };
 #endif

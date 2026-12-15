@@ -8,3 +8,4 @@
 *.hex
 test_runner
 .DS_Store
+/include/robot/wifi_local.h

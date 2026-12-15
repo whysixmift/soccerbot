@@ -139,68 +139,38 @@ void MotorController::stopAll() {
 }
 
 
-void MotorController::startMotorTest() {
-    LOG_WARN(TAG, "Starting Safe Motor Diagnostic Test Sequence...");
+void MotorController::startMotorTest(char command, uint32_t now_ms) {
+    if (_test_running || (command != 't' && (command < '1' || command > '3'))) return;
     stopAll();
     _test_running = true;
+    _test_command = command;
     _test_step = 0;
-    _test_step_timer = millis();
+    _test_step_timer = now_ms;
+    LOG_INFO(TAG, "Test %c starts in %u ms. Press x to stop.", command, (unsigned)MOTOR_TEST_STEP_MS);
 }
 
 void MotorController::stopMotorTest() {
-    if (_test_running) {
-        LOG_INFO(TAG, "Motor Diagnostic Test stopped.");
-        _test_running = false;
-        _test_step = 0;
-        stopAll();
-    }
+    if (!_test_running) return;
+    _test_running = false;
+    stopAll();
+    LOG_INFO(TAG, "Motor test stopped.");
 }
 
 void MotorController::updateMotorTest(uint32_t now_ms) {
-    if (!_test_running) return;
-
-    const uint32_t step_duration = MOTOR_TEST_STEP_MS;
-    const int16_t test_speed = MOTOR_TEST_SAFE_DUTY;
-
-    if (now_ms - _test_step_timer < step_duration) {
+    if (!_test_running || now_ms - _test_step_timer < MOTOR_TEST_STEP_MS) return;
+    _test_step_timer = now_ms;
+    // One forward pulse for 1/2/3. Automatic mode adds a pause before each reversal.
+    static const int8_t automatic[][2] = {{1,0}, {0,0}, {-1,0}, {0,1}, {0,0}, {0,-1}};
+    const bool sequence = _test_command == 't';
+    if (_test_step >= (sequence ? sizeof(automatic) / sizeof(automatic[0]) : 1)) {
+        stopMotorTest();
         return;
     }
-
-    _test_step_timer = now_ms;
-    _test_step++;
-
-    switch (_test_step) {
-        case 1:
-            LOG_INFO(TAG, "[TEST 1/6] CH1 (LEFT) FORWARD (%d/1000)", test_speed);
-            _ch1.setSpeed(test_speed);
-            _ch2.stop();
-            break;
-        case 2:
-            LOG_INFO(TAG, "[TEST 2/6] CH1 (LEFT) PAUSE");
-            stopAll();
-            break;
-        case 3:
-            LOG_INFO(TAG, "[TEST 3/6] CH1 (LEFT) REVERSE (%d/1000)", -test_speed);
-            _ch1.setSpeed(-test_speed);
-            _ch2.stop();
-            break;
-        case 4:
-            LOG_INFO(TAG, "[TEST 4/6] CH2 (RIGHT) FORWARD (%d/1000)", test_speed);
-            _ch1.stop();
-            _ch2.setSpeed(test_speed);
-            break;
-        case 5:
-            LOG_INFO(TAG, "[TEST 5/6] CH2 (RIGHT) PAUSE");
-            stopAll();
-            break;
-        case 6:
-            LOG_INFO(TAG, "[TEST 6/6] CH2 (RIGHT) REVERSE (%d/1000)", -test_speed);
-            _ch1.stop();
-            _ch2.setSpeed(-test_speed);
-            break;
-        default:
-            LOG_INFO(TAG, "Motor Diagnostic Test completed. Returning to normal standby.");
-            stopMotorTest();
-            break;
-    }
+    const int16_t duty = clamp_speed(MOTOR_TEST_SAFE_DUTY, _max_speed_limit);
+    _current_ch1 = duty * (sequence ? automatic[_test_step][0] : (_test_command != '2'));
+    _current_ch2 = duty * (sequence ? automatic[_test_step][1] : (_test_command != '1'));
+    _ch1.setSpeed(_current_ch1);
+    _ch2.setSpeed(_current_ch2);
+    ++_test_step;
+    LOG_INFO(TAG, "[TEST %c] step %u L=%d R=%d", _test_command, _test_step, _current_ch1, _current_ch2);
 }
